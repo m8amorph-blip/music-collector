@@ -3,6 +3,7 @@ import multiprocessing
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from services.csv_repository import (
@@ -73,6 +74,22 @@ class CSVRepositoryTests(unittest.TestCase):
         self.assertEqual(self.repo.ensure_record_ids(), (0, None))
         second, _ = self.repo.read()
         self.assertEqual([row[RECORD_ID_HEADER] for row in second], ids)
+
+    def test_backup_sync_uses_writable_binary_file(self):
+        write_sample(self.path, [sample_row()])
+        original_open = Path.open
+        backup_modes = []
+
+        def recording_open(path, mode="r", *args, **kwargs):
+            if path.suffix == ".bak":
+                backup_modes.append(mode)
+            return original_open(path, mode, *args, **kwargs)
+
+        with patch.object(Path, "open", recording_open):
+            backup = self.repo._backup_unlocked()
+
+        self.assertEqual(backup_modes, ["rb+"])
+        self.assertEqual(backup.read_bytes(), self.path.read_bytes())
 
     def test_mutation_creates_backup_and_preserves_completed_file_fields(self):
         row = sample_row()
