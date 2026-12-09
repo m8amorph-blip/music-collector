@@ -5,6 +5,8 @@ All paths, defaults, and tunable constants live here so that business
 logic modules never hardcode configuration values.
 """
 
+from pathlib import Path
+
 from services.configuration import get_settings
 
 # --------------------------------------------------------------------------- #

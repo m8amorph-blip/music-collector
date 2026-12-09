@@ -215,7 +215,8 @@ class CSVRepository:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
         backup = self.backup_dir / f"{self.path.name}.{timestamp}.bak"
         shutil.copy2(self.path, backup)
-        with backup.open("rb") as handle:
+        # Windows requires a writable descriptor for os.fsync/_commit.
+        with backup.open("rb+") as handle:
             os.fsync(handle.fileno())
         return backup
 
@@ -453,10 +454,13 @@ class CSVRepository:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp_path, self.path)
-            directory_fd = os.open(self.path.parent, os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            # os.open(directory) is not supported by the Windows CRT. Keep
+            # directory-entry fsync on POSIX, where Python exposes directory fds.
+            if os.name != "nt":
+                directory_fd = os.open(self.path.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
         finally:
             temp_path.unlink(missing_ok=True)
