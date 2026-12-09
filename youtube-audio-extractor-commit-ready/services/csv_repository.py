@@ -215,7 +215,8 @@ class CSVRepository:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
         backup = self.backup_dir / f"{self.path.name}.{timestamp}.bak"
         shutil.copy2(self.path, backup)
-        with backup.open("rb") as handle:
+        # Windows requires a writable descriptor for os.fsync/_commit.
+        with backup.open("rb+") as handle:
             os.fsync(handle.fileno())
         return backup
 
