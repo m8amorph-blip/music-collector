@@ -91,6 +91,15 @@ class CSVRepositoryTests(unittest.TestCase):
         self.assertEqual(backup_modes, ["rb+"])
         self.assertEqual(backup.read_bytes(), self.path.read_bytes())
 
+    def test_windows_atomic_write_skips_unsupported_directory_fsync(self):
+        with patch("services.csv_repository.os.name", "nt"):
+            self.repo._save_unlocked([], list(EXPECTED_HEADERS), backup_first=False)
+
+        self.assertTrue(self.path.is_file())
+        rows, headers = self.repo.read()
+        self.assertEqual(rows, [])
+        self.assertEqual(headers, list(EXPECTED_HEADERS))
+
     def test_mutation_creates_backup_and_preserves_completed_file_fields(self):
         row = sample_row()
         row[RECORD_ID_HEADER] = "track-1"
